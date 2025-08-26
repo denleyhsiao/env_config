@@ -1,3 +1,6 @@
 [submodule "third_party/vim-plug"]
 	path = third_party/vim-plug
 	url = https://github.com/junegunn/vim-plug
+[submodule "third_party/antigen"]
+	path = third_party/antigen
+	url = https://github.com/zsh-users/antigen
