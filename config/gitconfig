@@ -1,0 +1,15 @@
+[user]
+	name = Your Name
+	email = you@example.com
+[credential]
+	helper = store
+[core]
+	editor = vim
+	excludesFile = ~/config/gitignore_global
+[http]
+	sslVerify = false
+	postBuffer = 524288000
+[https]
+	postBuffer = 524288000
+[init]
+	defaultBranch = master
