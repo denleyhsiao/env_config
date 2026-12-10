@@ -55,6 +55,13 @@ COPY --chown=${USERNAME}:env_config config/tmux.conf /home/${USERNAME}/.tmux.con
 
 # Pre-install zsh (antigen), vim (vim-plug), and tmux (tpm) plugins
 RUN _ANTIGEN_INTERACTIVE=false zsh -c 'source /home/${USERNAME}/.zshrc' \
+    && zasync_commit=$(sed -n 's/.*zasync_commit=\([0-9a-f]*\).*/\1/p' /home/${USERNAME}/.antigen/bundles/marlonrichert/zsh-autocomplete-main/Functions/Init/.autocomplete__async) \
+    && if [ -n "$zasync_commit" ]; then \
+         mkdir -p /home/${USERNAME}/.cache/zsh/zasync \
+         && git init -q /home/${USERNAME}/.cache/zsh/zasync \
+         && git -C /home/${USERNAME}/.cache/zsh/zasync fetch -q --depth 1 -- https://github.com/marlonrichert/zasync.git "$zasync_commit" \
+         && git -C /home/${USERNAME}/.cache/zsh/zasync checkout -q --detach "$zasync_commit"; \
+       fi \
     && vim --not-a-term -u /home/${USERNAME}/.vimrc +'PlugInstall --sync' +qa </dev/null \
     && TMUX_PLUGIN_MANAGER_PATH=/home/${USERNAME}/.tmux/plugins/ /home/${USERNAME}/.tmux/plugins/tpm/bin/install_plugins \
     && mkdir -p /home/${USERNAME}/work /home/${USERNAME}/.cache
