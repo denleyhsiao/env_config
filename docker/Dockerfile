@@ -27,15 +27,17 @@ RUN apk add --no-cache \
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
 
-# Copy dotfiles and vendored plugin managers
+# Install plugin managers (antigen, vim-plug, tpm)
+RUN git clone --depth=1 https://github.com/zsh-users/antigen.git /home/${USERNAME}/.zsh/antigen \
+    && curl -fsSLo /home/${USERNAME}/.vim/autoload/plug.vim --create-dirs https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim \
+    && git clone --depth=1 https://github.com/tmux-plugins/tpm.git /home/${USERNAME}/.tmux/plugins/tpm
+
+# Copy dotfiles
 COPY --chown=${USERNAME}:denley_config config/antigen-zshrc /home/${USERNAME}/.zshrc
 COPY --chown=${USERNAME}:denley_config config/vimrc /home/${USERNAME}/.vimrc
 COPY --chown=${USERNAME}:denley_config config/gitconfig /home/${USERNAME}/.gitconfig
 COPY --chown=${USERNAME}:denley_config config/gitignore_global /home/${USERNAME}/.gitignore_global
 COPY --chown=${USERNAME}:denley_config config/tmux.conf /home/${USERNAME}/.tmux.conf
-COPY --chown=${USERNAME}:denley_config third_party/antigen /home/${USERNAME}/.zsh/antigen
-COPY --chown=${USERNAME}:denley_config third_party/vim-plug/plug.vim /home/${USERNAME}/.vim/autoload/plug.vim
-COPY --chown=${USERNAME}:denley_config third_party/tpm /home/${USERNAME}/.tmux/plugins/tpm
 
 # Pre-install zsh (antigen), vim (vim-plug), and tmux (tpm) plugins
 RUN _ANTIGEN_INTERACTIVE=false zsh -c 'source /home/${USERNAME}/.zshrc' \
