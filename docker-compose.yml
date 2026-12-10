@@ -1,0 +1,24 @@
+services:
+  denley_config:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: denley/denley_config:alpine
+    container_name: denley_config
+    init: true
+    stdin_open: true
+    tty: true
+    working_dir: /home/denley/workspace
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./config/antigen-zshrc:/home/denley/.zshrc
+      - ./config/vimrc:/home/denley/.vimrc
+      - ./config/gitconfig:/home/denley/.gitconfig
+      - ./config/gitignore_global:/home/denley/.gitignore_global:ro
+      - ./config/tmux.conf:/home/denley/.tmux.conf
+      - ${WORKSPACE_DIR:-config_workspace}:/home/denley/workspace
+      # 按需开启宿主机 SSH 密钥挂载：
+      # - ~/.ssh:/home/denley/.ssh:ro
+
+volumes:
+  config_workspace:

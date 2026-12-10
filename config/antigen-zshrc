@@ -1,5 +1,10 @@
 export PATH=$PATH:/home/linuxbrew/.linuxbrew/bin
-export LC_CTYPE=en_US.UTF-8
+if [[ "$OSTYPE" == darwin* ]]; then
+  export LC_CTYPE=en_US.UTF-8
+else
+  export LANG="${LANG:-C.UTF-8}"
+  export LC_CTYPE="${LC_CTYPE:-C.UTF-8}"
+fi
 export HOMEBREW_API_DOMAIN="https://mirrors.aliyun.com/homebrew-bottles/api"
 export HOMEBREW_BREW_GIT_REMOTE="https://mirrors.aliyun.com/homebrew/brew.git"
 export HOMEBREW_CORE_GIT_REMOTE="https://mirrors.aliyun.com/homebrew/homebrew-core.git"
@@ -11,11 +16,10 @@ antigen use oh-my-zsh
 antigen theme candy
 
 antigen bundle git
-antigen bundle autojump
-antigen bundle brew
-antigen bundle brew-cask
-antigen bundle command-not-found
-antigen bundle osx
+command -v autojump >/dev/null 2>&1 && antigen bundle autojump
+command -v brew >/dev/null 2>&1 && antigen bundle brew
+command -v command-not-found >/dev/null 2>&1 && antigen bundle command-not-found
+[[ "$OSTYPE" == darwin* ]] && antigen bundle macos
 antigen bundle ssh-agent
 
 antigen bundle zsh-users/zsh-completions

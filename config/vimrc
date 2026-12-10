@@ -10,6 +10,7 @@ call plug#begin('~/.vim/bundle')
 call plug#end()
 
 set nocompatible 
+set backupcopy=yes
 set number
 set ruler
 set laststatus=2

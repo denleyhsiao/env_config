@@ -14,4 +14,19 @@
 * 执行`./zsh/zshrc.sh`初始化zsh配置
 
 ## docker
-* 执行`docker compose -f docker/docker-compose.yml up gitblit -d`启动gitblit
+* 构建并启动开发环境容器：
+  ```bash
+  docker compose up -d --build
+  ```
+* 进入容器终端（默认 `zsh`，也可直接启动 `tmux`）：
+  ```bash
+  docker compose exec denley_config zsh
+  ```
+* 如需挂载宿主机指定代码目录到 `/home/denley/workspace`：
+  ```bash
+  WORKSPACE_DIR=~/work docker compose up -d
+  ```
+* 停止并清理容器：
+  ```bash
+  docker compose down
+  ```
