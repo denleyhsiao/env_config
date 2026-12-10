@@ -1,15 +1,23 @@
-FROM alpine:3.22
+ARG BASE_IMAGE=alpine:3.22
+FROM ${BASE_IMAGE}
 
 ARG USERNAME=denley
 ARG USER_UID=1000
 ARG USER_GID=1000
+ARG ALPINE_MIRROR=""
 
 ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     TERM=xterm-256color \
     SHELL=/bin/zsh
 
-RUN apk add --no-cache \
+RUN if [ -n "${ALPINE_MIRROR}" ]; then \
+      mirror="${ALPINE_MIRROR#http://}"; \
+      mirror="${mirror#https://}"; \
+      mirror="${mirror%/}"; \
+      sed -i "s#dl-cdn.alpinelinux.org#${mirror}#g" /etc/apk/repositories; \
+    fi \
+    && apk add --no-cache \
       bash \
       ca-certificates \
       coreutils \

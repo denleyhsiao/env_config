@@ -18,3 +18,17 @@
   ```bash
   docker compose down
   ```
+
+### 国内 / 阿里云部署
+* 指定国内基础镜像与 Alpine APK 源构建（若服务器镜像加速器触发 BuildKit 校验报错，可加 `DOCKER_BUILDKIT=0`）：
+  ```bash
+  BASE_IMAGE=alpine:3.22 ALPINE_MIRROR=mirrors.aliyun.com docker compose up -d --build
+  ```
+* 推荐在本机构建 `linux/amd64` 镜像后通过阿里云 ACR（或 `docker save` / `docker load`）直接运行，避免服务器直连 GitHub 超时：
+  ```bash
+  # 本机构建并推送到阿里云 ACR
+  docker buildx build --platform linux/amd64 -f docker/Dockerfile -t <ACR域名>/<命名空间>/env_config:alpine --push .
+
+  # 服务器拉取并启动，无需重新构建
+  IMAGE_NAME=<ACR域名>/<命名空间>/env_config:alpine docker compose up -d
+  ```

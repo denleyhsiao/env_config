@@ -3,7 +3,10 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
-    image: denley/env_config:alpine
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-alpine:3.22}
+        ALPINE_MIRROR: ${ALPINE_MIRROR:-}
+    image: ${IMAGE_NAME:-denley/env_config:alpine}
     container_name: env_config
     init: true
     stdin_open: true
