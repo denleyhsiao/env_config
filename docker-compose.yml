@@ -17,8 +17,7 @@ services:
       - ./config/gitignore_global:/home/denley/.gitignore_global:ro
       - ./config/tmux.conf:/home/denley/.tmux.conf
       - ${WORKSPACE_DIR:-config_workspace}:/home/denley/workspace
-      # 按需开启宿主机 SSH 密钥挂载：
-      # - ~/.ssh:/home/denley/.ssh:ro
+      - ~/.ssh:/home/denley/.ssh:ro
 
 volumes:
   config_workspace:

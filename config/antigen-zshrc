@@ -20,7 +20,7 @@ command -v autojump >/dev/null 2>&1 && antigen bundle autojump
 command -v brew >/dev/null 2>&1 && antigen bundle brew
 command -v command-not-found >/dev/null 2>&1 && antigen bundle command-not-found
 [[ "$OSTYPE" == darwin* ]] && antigen bundle macos
-antigen bundle ssh-agent
+[[ -d ~/.ssh ]] && antigen bundle ssh-agent
 
 antigen bundle zsh-users/zsh-completions
 antigen bundle zsh-users/zsh-autosuggestions
