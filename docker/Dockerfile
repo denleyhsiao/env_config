@@ -31,6 +31,7 @@ RUN if [ -n "${ALPINE_MIRROR}" ]; then \
       tmux \
       tzdata \
       vim \
+      zoxide \
       zsh \
     && addgroup -g ${USER_GID} ${USERNAME} \
     && adduser -D -u ${USER_UID} -G ${USERNAME} -s /bin/zsh ${USERNAME} \
