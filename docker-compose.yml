@@ -12,6 +12,8 @@ services:
     stdin_open: true
     tty: true
     working_dir: /home/denley/work
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
     command: ["sleep", "infinity"]
     volumes:
       - ./config/antigen-zshrc:/home/denley/.zshrc
@@ -19,13 +21,10 @@ services:
       - ./config/gitconfig:/home/denley/.gitconfig
       - ./config/gitignore_global:/home/denley/.gitignore_global:ro
       - ./config/tmux.conf:/home/denley/.tmux.conf
-      - ${WORKSPACE_DIR:-config_workspace}:/home/denley/work
+      - ${WORKSPACE_DIR:-~/work}:/home/denley/work
       - type: bind
         source: ~/.ssh
         target: /home/denley/.ssh
         read_only: true
         bind:
           create_host_path: false
-
-volumes:
-  config_workspace:

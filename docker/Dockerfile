@@ -9,7 +9,8 @@ ARG ALPINE_MIRROR=""
 ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     TERM=xterm-256color \
-    SHELL=/bin/zsh
+    SHELL=/bin/zsh \
+    TZ=Asia/Shanghai
 
 RUN if [ -n "${ALPINE_MIRROR}" ]; then \
       mirror="${ALPINE_MIRROR#http://}"; \
@@ -28,10 +29,11 @@ RUN if [ -n "${ALPINE_MIRROR}" ]; then \
       procps \
       sudo \
       tmux \
+      tzdata \
       vim \
       zsh \
-    && addgroup -g ${USER_GID} env_config \
-    && adduser -D -u ${USER_UID} -G env_config -s /bin/zsh ${USERNAME} \
+    && addgroup -g ${USER_GID} ${USERNAME} \
+    && adduser -D -u ${USER_UID} -G ${USERNAME} -s /bin/zsh ${USERNAME} \
     && mkdir -p /etc/sudoers.d \
     && echo "${USERNAME} ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/${USERNAME} \
     && chmod 0440 /etc/sudoers.d/${USERNAME} \
@@ -47,11 +49,11 @@ RUN git clone --depth=1 https://github.com/zsh-users/antigen.git /home/${USERNAM
     && git clone --depth=1 https://github.com/tmux-plugins/tpm.git /home/${USERNAME}/.tmux/plugins/tpm
 
 # Copy dotfiles
-COPY --chown=${USERNAME}:env_config config/antigen-zshrc /home/${USERNAME}/.zshrc
-COPY --chown=${USERNAME}:env_config config/vimrc /home/${USERNAME}/.vimrc
-COPY --chown=${USERNAME}:env_config config/gitconfig /home/${USERNAME}/.gitconfig
-COPY --chown=${USERNAME}:env_config config/gitignore_global /home/${USERNAME}/.gitignore_global
-COPY --chown=${USERNAME}:env_config config/tmux.conf /home/${USERNAME}/.tmux.conf
+COPY --chown=${USERNAME}:${USERNAME} config/antigen-zshrc /home/${USERNAME}/.zshrc
+COPY --chown=${USERNAME}:${USERNAME} config/vimrc /home/${USERNAME}/.vimrc
+COPY --chown=${USERNAME}:${USERNAME} config/gitconfig /home/${USERNAME}/.gitconfig
+COPY --chown=${USERNAME}:${USERNAME} config/gitignore_global /home/${USERNAME}/.gitignore_global
+COPY --chown=${USERNAME}:${USERNAME} config/tmux.conf /home/${USERNAME}/.tmux.conf
 
 # Pre-install zsh (antigen), vim (vim-plug), and tmux (tpm) plugins
 RUN _ANTIGEN_INTERACTIVE=false zsh -c 'source /home/${USERNAME}/.zshrc' \

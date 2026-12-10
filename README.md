@@ -10,9 +10,9 @@
   ```bash
   docker compose exec env_config zsh
   ```
-* 如需挂载宿主机指定代码目录到 `/home/denley/work`：
+* 默认将宿主机 `~/work` 挂载到容器 `/home/denley/work`；如需挂载其他目录：
   ```bash
-  WORKSPACE_DIR=~/work docker compose up -d
+  WORKSPACE_DIR=/path/to/your/work docker compose up -d
   ```
 * 停止并清理容器：
   ```bash
