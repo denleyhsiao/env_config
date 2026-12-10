@@ -17,7 +17,12 @@ services:
       - ./config/gitignore_global:/home/denley/.gitignore_global:ro
       - ./config/tmux.conf:/home/denley/.tmux.conf
       - ${WORKSPACE_DIR:-config_workspace}:/home/denley/work
-      - ~/.ssh:/home/denley/.ssh:ro
+      - type: bind
+        source: ~/.ssh
+        target: /home/denley/.ssh
+        read_only: true
+        bind:
+          create_host_path: false
 
 volumes:
   config_workspace:

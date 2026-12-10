@@ -27,7 +27,8 @@ RUN apk add --no-cache \
     && mkdir -p /etc/sudoers.d \
     && echo "${USERNAME} ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/${USERNAME} \
     && chmod 0440 /etc/sudoers.d/${USERNAME} \
-    && visudo -cf /etc/sudoers.d/${USERNAME}
+    && visudo -cf /etc/sudoers.d/${USERNAME} \
+    && printf '\nHost *\n  UserKnownHostsFile ~/.cache/ssh_known_hosts ~/.ssh/known_hosts\n' >> /etc/ssh/ssh_config
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
@@ -48,7 +49,7 @@ COPY --chown=${USERNAME}:env_config config/tmux.conf /home/${USERNAME}/.tmux.con
 RUN _ANTIGEN_INTERACTIVE=false zsh -c 'source /home/${USERNAME}/.zshrc' \
     && vim --not-a-term -u /home/${USERNAME}/.vimrc +'PlugInstall --sync' +qa </dev/null \
     && TMUX_PLUGIN_MANAGER_PATH=/home/${USERNAME}/.tmux/plugins/ /home/${USERNAME}/.tmux/plugins/tpm/bin/install_plugins \
-    && mkdir -p /home/${USERNAME}/work
+    && mkdir -p /home/${USERNAME}/work /home/${USERNAME}/.cache
 
 WORKDIR /home/${USERNAME}/work
 
