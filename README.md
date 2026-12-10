@@ -22,7 +22,7 @@
   ```bash
   docker compose exec denley_config zsh
   ```
-* 如需挂载宿主机指定代码目录到 `/home/denley/workspace`：
+* 如需挂载宿主机指定代码目录到 `/home/denley/work`：
   ```bash
   WORKSPACE_DIR=~/work docker compose up -d
   ```

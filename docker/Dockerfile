@@ -18,11 +18,16 @@ RUN apk add --no-cache \
       ncurses \
       openssh-client \
       procps \
+      sudo \
       tmux \
       vim \
       zsh \
     && addgroup -g ${USER_GID} denley_config \
-    && adduser -D -u ${USER_UID} -G denley_config -s /bin/zsh ${USERNAME}
+    && adduser -D -u ${USER_UID} -G denley_config -s /bin/zsh ${USERNAME} \
+    && mkdir -p /etc/sudoers.d \
+    && echo "${USERNAME} ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/${USERNAME} \
+    && chmod 0440 /etc/sudoers.d/${USERNAME} \
+    && visudo -cf /etc/sudoers.d/${USERNAME}
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
@@ -43,8 +48,8 @@ COPY --chown=${USERNAME}:denley_config config/tmux.conf /home/${USERNAME}/.tmux.
 RUN _ANTIGEN_INTERACTIVE=false zsh -c 'source /home/${USERNAME}/.zshrc' \
     && vim --not-a-term -u /home/${USERNAME}/.vimrc +'PlugInstall --sync' +qa </dev/null \
     && TMUX_PLUGIN_MANAGER_PATH=/home/${USERNAME}/.tmux/plugins/ /home/${USERNAME}/.tmux/plugins/tpm/bin/install_plugins \
-    && mkdir -p /home/${USERNAME}/workspace
+    && mkdir -p /home/${USERNAME}/work
 
-WORKDIR /home/${USERNAME}/workspace
+WORKDIR /home/${USERNAME}/work
 
 CMD ["zsh"]
