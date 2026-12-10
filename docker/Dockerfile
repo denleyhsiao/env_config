@@ -22,8 +22,8 @@ RUN apk add --no-cache \
       tmux \
       vim \
       zsh \
-    && addgroup -g ${USER_GID} denley_config \
-    && adduser -D -u ${USER_UID} -G denley_config -s /bin/zsh ${USERNAME} \
+    && addgroup -g ${USER_GID} env_config \
+    && adduser -D -u ${USER_UID} -G env_config -s /bin/zsh ${USERNAME} \
     && mkdir -p /etc/sudoers.d \
     && echo "${USERNAME} ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/${USERNAME} \
     && chmod 0440 /etc/sudoers.d/${USERNAME} \
@@ -38,11 +38,11 @@ RUN git clone --depth=1 https://github.com/zsh-users/antigen.git /home/${USERNAM
     && git clone --depth=1 https://github.com/tmux-plugins/tpm.git /home/${USERNAME}/.tmux/plugins/tpm
 
 # Copy dotfiles
-COPY --chown=${USERNAME}:denley_config config/antigen-zshrc /home/${USERNAME}/.zshrc
-COPY --chown=${USERNAME}:denley_config config/vimrc /home/${USERNAME}/.vimrc
-COPY --chown=${USERNAME}:denley_config config/gitconfig /home/${USERNAME}/.gitconfig
-COPY --chown=${USERNAME}:denley_config config/gitignore_global /home/${USERNAME}/.gitignore_global
-COPY --chown=${USERNAME}:denley_config config/tmux.conf /home/${USERNAME}/.tmux.conf
+COPY --chown=${USERNAME}:env_config config/antigen-zshrc /home/${USERNAME}/.zshrc
+COPY --chown=${USERNAME}:env_config config/vimrc /home/${USERNAME}/.vimrc
+COPY --chown=${USERNAME}:env_config config/gitconfig /home/${USERNAME}/.gitconfig
+COPY --chown=${USERNAME}:env_config config/gitignore_global /home/${USERNAME}/.gitignore_global
+COPY --chown=${USERNAME}:env_config config/tmux.conf /home/${USERNAME}/.tmux.conf
 
 # Pre-install zsh (antigen), vim (vim-plug), and tmux (tpm) plugins
 RUN _ANTIGEN_INTERACTIVE=false zsh -c 'source /home/${USERNAME}/.zshrc' \

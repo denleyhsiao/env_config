@@ -1,10 +1,10 @@
 services:
-  denley_config:
+  env_config:
     build:
       context: .
       dockerfile: docker/Dockerfile
-    image: denley/denley_config:alpine
-    container_name: denley_config
+    image: denley/env_config:alpine
+    container_name: env_config
     init: true
     stdin_open: true
     tty: true

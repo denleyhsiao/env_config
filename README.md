@@ -1,4 +1,4 @@
-# dev_config
+# env_config
 我的开发配置环境
 
 ## git
@@ -20,7 +20,7 @@
   ```
 * 进入容器终端（默认 `zsh`，也可直接启动 `tmux`）：
   ```bash
-  docker compose exec denley_config zsh
+  docker compose exec env_config zsh
   ```
 * 如需挂载宿主机指定代码目录到 `/home/denley/work`：
   ```bash
