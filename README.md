@@ -24,7 +24,7 @@
   ```bash
   BASE_IMAGE=alpine:3.22 ALPINE_MIRROR=mirrors.aliyun.com docker compose up -d --build
   ```
-* 推荐在本机构建 `linux/amd64` 镜像后通过阿里云 ACR（或 `docker save` / `docker load`）直接运行，避免服务器直连 GitHub 超时：
+* 推荐在本机构建 `linux/amd64` 镜像后通过阿里云 ACR 直接运行，避免服务器直连 GitHub 超时：
   ```bash
   # 本机构建并推送到阿里云 ACR
   docker buildx build --platform linux/amd64 -f docker/Dockerfile -t <ACR域名>/<命名空间>/env_config:alpine --push .
@@ -32,3 +32,20 @@
   # 服务器拉取并启动，无需重新构建
   IMAGE_NAME=<ACR域名>/<命名空间>/env_config:alpine docker compose up -d
   ```
+* 或通过 `docker save` / `docker load` 离线迁移镜像（无需镜像仓库，适合从 Apple Silicon Mac 部署到 `linux/amd64` 服务器）：
+  * 本机构建 `linux/amd64` 镜像并导出压缩包（使用独立 tag 避免覆盖本机 `arm64` 镜像；同架构机器可直接 `docker compose build` 后 `docker save denley/env_config:alpine | gzip > env_config.tar.gz`）：
+    ```bash
+    docker buildx build --platform linux/amd64 -f docker/Dockerfile -t denley/env_config:alpine-amd64 --load .
+    docker save denley/env_config:alpine-amd64 | gzip > env_config-amd64.tar.gz
+    ```
+  * 上传压缩包到服务器后导入并重建容器（不要执行 `docker compose pull`，通过 `--no-build --pull never` 强制使用本地镜像）：
+    ```bash
+    docker load -i env_config-amd64.tar.gz
+    docker tag denley/env_config:alpine-amd64 denley/env_config:alpine
+    docker compose up -d --no-build --pull never --force-recreate
+    ```
+  * 确认容器正常后，可清理临时 tag 与压缩包：
+    ```bash
+    docker rmi denley/env_config:alpine-amd64
+    rm -f env_config-amd64.tar.gz
+    ```
