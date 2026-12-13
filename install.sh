@@ -116,7 +116,17 @@ gh_url() {
 curl_download() {
   local url="$1"
   local dest="$2"
-  curl -fsSL --connect-timeout 15 --retry 2 -o "${dest}" "${url}"
+  local progress_flag=(-sS)
+  if [[ -t 2 ]]; then
+    progress_flag=(--progress-bar)
+  fi
+  curl -fL "${progress_flag[@]}" \
+    --connect-timeout 15 \
+    --speed-time 15 \
+    --speed-limit 1024 \
+    --max-time 60 \
+    --retry 1 \
+    -o "${dest}" "${url}"
 }
 
 setup_git_proxy_shim() {
@@ -180,7 +190,7 @@ install_packages() {
     elif [[ "${os}" == "Linux" ]]; then
       if command -v apt-get >/dev/null 2>&1; then
         info "Installing missing tools via apt-get..."
-        if run_as_root apt-get update && run_as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}" ca-certificates; then
+        if run_as_root apt-get update && run_as_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y "${missing[@]}" ca-certificates; then
           :
         else
           warn "Could not run apt-get (no root/sudo?). Continuing with available tools."
@@ -249,7 +259,16 @@ install_zoxide() {
       return 0
     fi
   elif [[ "${os}" == "Linux" ]]; then
-    if command -v apk >/dev/null 2>&1 && run_as_root apk add --no-cache zoxide 2>/dev/null; then
+    if command -v apt-get >/dev/null 2>&1 && apt-cache show zoxide >/dev/null 2>&1; then
+      info "Installing zoxide via apt-get..."
+      if run_as_root env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y zoxide; then
+        return 0
+      fi
+    elif command -v dnf >/dev/null 2>&1; then
+      if run_as_root dnf install -y zoxide 2>/dev/null; then
+        return 0
+      fi
+    elif command -v apk >/dev/null 2>&1 && run_as_root apk add --no-cache zoxide 2>/dev/null; then
       return 0
     elif command -v pacman >/dev/null 2>&1 && run_as_root pacman -Sy --noconfirm --needed zoxide 2>/dev/null; then
       return 0
@@ -284,7 +303,7 @@ install_zoxide() {
   local url
   url="$(gh_url "https://github.com/ajeetdsouza/zoxide/releases/download/v${ZOXIDE_VERSION}/zoxide-${ZOXIDE_VERSION}-${target}.tar.gz")"
 
-  info "Installing zoxide v${ZOXIDE_VERSION} to ~/.local/bin/zoxide..."
+  info "Downloading zoxide v${ZOXIDE_VERSION} (${url}) -> ~/.local/bin/zoxide..."
   if curl_download "${url}" "${archive}"; then
     mkdir -p "${HOME}/.local/bin" "${TMP_DIR}/zoxide"
     if tar -xzf "${archive}" -C "${TMP_DIR}/zoxide" zoxide; then
