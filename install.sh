@@ -141,7 +141,10 @@ setup_git_proxy_shim() {
 #!/usr/bin/env sh
 exec "${real_git}" \\
   -c "url.${GITHUB_PROXY}https://github.com/.insteadOf=https://github.com/" \\
+  -c "url.${GITHUB_PROXY}https://github.com/.insteadOf=https://git::@github.com/" \\
   -c "url.${GITHUB_PROXY}https://github.com/.insteadOf=git://github.com/" \\
+  -c "http.lowSpeedLimit=1000" \\
+  -c "http.lowSpeedTime=20" \\
   "\$@"
 EOF
   chmod +x "${TMP_DIR}/bin/git"
@@ -446,9 +449,12 @@ install_plugins() {
     fi
     info "Installing/updating vim plugins via vim-plug (${vim_plug_cmd})..."
     if vim --help 2>&1 | grep -q -- '--not-a-term'; then
-      vim --not-a-term -u "${HOME}/.vimrc" +"${vim_plug_cmd}" +qa </dev/null
+      vim --not-a-term -u "${HOME}/.vimrc" +"${vim_plug_cmd}" +qa </dev/null >/dev/null 2>&1
     else
-      vim -es -u "${HOME}/.vimrc" +"${vim_plug_cmd}" +qa </dev/null || true
+      vim -es -u "${HOME}/.vimrc" +"${vim_plug_cmd}" +qa </dev/null >/dev/null 2>&1 || true
+    fi
+    if [[ -t 1 ]]; then
+      stty sane 2>/dev/null || true
     fi
   else
     warn "vim not found; skipped vim plugin installation."
