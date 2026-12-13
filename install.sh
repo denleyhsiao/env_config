@@ -463,6 +463,9 @@ install_plugins() {
   # 3. Tmux (tpm)
   clone_or_update "https://github.com/tmux-plugins/tpm.git" "${HOME}/.tmux/plugins/tpm"
   if [[ -x "${HOME}/.tmux/plugins/tpm/bin/install_plugins" ]]; then
+    if command -v tmux >/dev/null 2>&1; then
+      tmux set-environment -g TMUX_PLUGIN_MANAGER_PATH "${HOME}/.tmux/plugins/" 2>/dev/null || true
+    fi
     info "Installing tmux plugins via tpm..."
     TMUX_PLUGIN_MANAGER_PATH="${HOME}/.tmux/plugins/" "${HOME}/.tmux/plugins/tpm/bin/install_plugins"
   fi
