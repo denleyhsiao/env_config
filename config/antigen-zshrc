@@ -1,4 +1,4 @@
-export PATH=$PATH:/home/linuxbrew/.linuxbrew/bin
+export PATH="$HOME/.local/bin:$PATH:/home/linuxbrew/.linuxbrew/bin"
 if [[ "$OSTYPE" == darwin* ]]; then
   export LC_CTYPE=en_US.UTF-8
 else

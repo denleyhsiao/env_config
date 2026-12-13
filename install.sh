@@ -1,0 +1,499 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_DIR="${REPO_DIR}/config"
+
+GITHUB_PROXY="${GITHUB_PROXY:-}"
+ZOXIDE_VERSION="${ZOXIDE_VERSION:-0.9.9}"
+SKIP_PKGS=false
+SKIP_PLUGINS=false
+SKIP_CHSH=false
+UPDATE_PLUGINS=false
+
+TMP_DIR=""
+BACKUP_STAMP="$(date +%Y%m%d_%H%M%S)"
+
+if [[ -t 1 ]]; then
+  C_INFO='\033[0;32m'
+  C_WARN='\033[0;33m'
+  C_ERR='\033[0;31m'
+  C_RESET='\033[0m'
+else
+  C_INFO=''
+  C_WARN=''
+  C_ERR=''
+  C_RESET=''
+fi
+
+info() { printf "${C_INFO}[INFO]${C_RESET} %s\n" "$*"; }
+warn() { printf "${C_WARN}[WARN]${C_RESET} %s\n" "$*" >&2; }
+err()  { printf "${C_ERR}[ERROR]${C_RESET} %s\n" "$*" >&2; }
+
+cleanup() {
+  if [[ -n "${TMP_DIR}" && -d "${TMP_DIR}" ]]; then
+    rm -rf "${TMP_DIR}"
+  fi
+}
+trap cleanup EXIT
+
+usage() {
+  cat <<'EOF'
+Usage: ./install.sh [options]
+
+One-command native environment restore for macOS and Linux.
+
+Options:
+  --github-proxy <url>  GitHub proxy prefix for domestic networks
+                        (e.g. https://ghfast.top or env GITHUB_PROXY=...)
+  --skip-pkgs           Skip installing system packages and zoxide
+  --skip-plugins        Skip installing zsh/vim/tmux plugins
+  --no-chsh             Do not change the default login shell to zsh
+  --update              Update already-installed plugin managers/plugins
+  -h, --help            Show this help message
+
+Examples:
+  ./install.sh
+  GITHUB_PROXY=https://ghfast.top ./install.sh
+  ./install.sh --github-proxy https://ghfast.top --skip-pkgs
+EOF
+}
+
+parse_args() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --github-proxy)
+        [[ $# -ge 2 ]] || { err "--github-proxy requires a URL argument"; exit 1; }
+        GITHUB_PROXY="$2"
+        shift 2
+        ;;
+      --github-proxy=*)
+        GITHUB_PROXY="${1#*=}"
+        shift
+        ;;
+      --skip-pkgs)
+        SKIP_PKGS=true
+        shift
+        ;;
+      --skip-plugins)
+        SKIP_PLUGINS=true
+        shift
+        ;;
+      --no-chsh)
+        SKIP_CHSH=true
+        shift
+        ;;
+      --update)
+        UPDATE_PLUGINS=true
+        shift
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      *)
+        err "Unknown option: $1"
+        usage
+        exit 1
+        ;;
+    esac
+  done
+
+  if [[ -n "${GITHUB_PROXY}" ]]; then
+    GITHUB_PROXY="${GITHUB_PROXY%/}/"
+  fi
+}
+
+gh_url() {
+  local url="$1"
+  if [[ -n "${GITHUB_PROXY}" ]]; then
+    printf '%s%s\n' "${GITHUB_PROXY}" "${url}"
+  else
+    printf '%s\n' "${url}"
+  fi
+}
+
+curl_download() {
+  local url="$1"
+  local dest="$2"
+  curl -fsSL --connect-timeout 15 --retry 2 -o "${dest}" "${url}"
+}
+
+setup_git_proxy_shim() {
+  [[ -n "${GITHUB_PROXY}" ]] || return 0
+
+  local real_git
+  real_git="$(command -v git)"
+  TMP_DIR="${TMP_DIR:-$(mktemp -d)}"
+  mkdir -p "${TMP_DIR}/bin"
+
+  cat > "${TMP_DIR}/bin/git" <<EOF
+#!/usr/bin/env sh
+exec "${real_git}" \\
+  -c "url.${GITHUB_PROXY}https://github.com/.insteadOf=https://github.com/" \\
+  -c "url.${GITHUB_PROXY}https://github.com/.insteadOf=git://github.com/" \\
+  "\$@"
+EOF
+  chmod +x "${TMP_DIR}/bin/git"
+  export PATH="${TMP_DIR}/bin:${PATH}"
+  info "Enabled temporary GitHub proxy for git/curl: ${GITHUB_PROXY}"
+}
+
+run_as_root() {
+  if [[ "$(id -u)" -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
+  else
+    return 126
+  fi
+}
+
+install_packages() {
+  if [[ "${SKIP_PKGS}" == "true" ]]; then
+    info "Skipping system package installation (--skip-pkgs)."
+    return 0
+  fi
+
+  local missing=()
+  local cmd
+  for cmd in git curl zsh vim tmux; do
+    if ! command -v "${cmd}" >/dev/null 2>&1; then
+      missing+=("${cmd}")
+    fi
+  done
+
+  if [[ ${#missing[@]} -eq 0 ]]; then
+    info "Core tools already installed (git, curl, zsh, vim, tmux)."
+  else
+    info "Missing core tools: ${missing[*]}"
+    local os
+    os="$(uname -s)"
+
+    if [[ "${os}" == "Darwin" ]]; then
+      if command -v brew >/dev/null 2>&1; then
+        info "Installing missing tools via Homebrew..."
+        brew install "${missing[@]}"
+      else
+        warn "Homebrew not found. Please install Homebrew or install manually: ${missing[*]}"
+      fi
+    elif [[ "${os}" == "Linux" ]]; then
+      if command -v apt-get >/dev/null 2>&1; then
+        info "Installing missing tools via apt-get..."
+        if run_as_root apt-get update && run_as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}" ca-certificates; then
+          :
+        else
+          warn "Could not run apt-get (no root/sudo?). Continuing with available tools."
+        fi
+      elif command -v dnf >/dev/null 2>&1; then
+        info "Installing missing tools via dnf..."
+        local dnf_pkgs=()
+        for cmd in "${missing[@]}"; do
+          if [[ "${cmd}" == "vim" ]]; then
+            dnf_pkgs+=(vim-enhanced)
+          else
+            dnf_pkgs+=("${cmd}")
+          fi
+        done
+        if ! run_as_root dnf install -y "${dnf_pkgs[@]}" ca-certificates; then
+          warn "Could not run dnf (no root/sudo?). Continuing with available tools."
+        fi
+      elif command -v yum >/dev/null 2>&1; then
+        info "Installing missing tools via yum..."
+        local yum_pkgs=()
+        for cmd in "${missing[@]}"; do
+          if [[ "${cmd}" == "vim" ]]; then
+            yum_pkgs+=(vim-enhanced)
+          else
+            yum_pkgs+=("${cmd}")
+          fi
+        done
+        if ! run_as_root yum install -y "${yum_pkgs[@]}" ca-certificates; then
+          warn "Could not run yum (no root/sudo?). Continuing with available tools."
+        fi
+      elif command -v apk >/dev/null 2>&1; then
+        info "Installing missing tools via apk..."
+        if ! run_as_root apk add --no-cache "${missing[@]}" ca-certificates ncurses coreutils; then
+          warn "Could not run apk (no root/sudo?). Continuing with available tools."
+        fi
+      elif command -v pacman >/dev/null 2>&1; then
+        info "Installing missing tools via pacman..."
+        if ! run_as_root pacman -Sy --noconfirm --needed "${missing[@]}"; then
+          warn "Could not run pacman (no root/sudo?). Continuing with available tools."
+        fi
+      else
+        warn "Unsupported Linux package manager. Please install manually: ${missing[*]}"
+      fi
+    else
+      warn "Unsupported OS (${os}). Please install manually: ${missing[*]}"
+    fi
+  fi
+
+  install_zoxide
+}
+
+install_zoxide() {
+  export PATH="${HOME}/.local/bin:${PATH}"
+  if command -v zoxide >/dev/null 2>&1; then
+    info "zoxide already installed: $(command -v zoxide)"
+    return 0
+  fi
+
+  local os arch target
+  os="$(uname -s)"
+  arch="$(uname -m)"
+
+  if [[ "${os}" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
+    info "Installing zoxide via Homebrew..."
+    if brew install zoxide; then
+      return 0
+    fi
+  elif [[ "${os}" == "Linux" ]]; then
+    if command -v apk >/dev/null 2>&1 && run_as_root apk add --no-cache zoxide 2>/dev/null; then
+      return 0
+    elif command -v pacman >/dev/null 2>&1 && run_as_root pacman -Sy --noconfirm --needed zoxide 2>/dev/null; then
+      return 0
+    fi
+  fi
+
+  case "${arch}" in
+    x86_64|amd64)   arch="x86_64" ;;
+    aarch64|arm64)  arch="aarch64" ;;
+    *)
+      warn "Skipping zoxide binary fallback for unsupported architecture: ${arch}"
+      return 0
+      ;;
+  esac
+
+  case "${os}" in
+    Linux)  target="${arch}-unknown-linux-musl" ;;
+    Darwin) target="${arch}-apple-darwin" ;;
+    *)
+      warn "Skipping zoxide binary fallback for unsupported OS: ${os}"
+      return 0
+      ;;
+  esac
+
+  if ! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then
+    warn "curl or tar unavailable; skipping zoxide installation."
+    return 0
+  fi
+
+  TMP_DIR="${TMP_DIR:-$(mktemp -d)}"
+  local archive="${TMP_DIR}/zoxide.tar.gz"
+  local url
+  url="$(gh_url "https://github.com/ajeetdsouza/zoxide/releases/download/v${ZOXIDE_VERSION}/zoxide-${ZOXIDE_VERSION}-${target}.tar.gz")"
+
+  info "Installing zoxide v${ZOXIDE_VERSION} to ~/.local/bin/zoxide..."
+  if curl_download "${url}" "${archive}"; then
+    mkdir -p "${HOME}/.local/bin" "${TMP_DIR}/zoxide"
+    if tar -xzf "${archive}" -C "${TMP_DIR}/zoxide" zoxide; then
+      mv "${TMP_DIR}/zoxide/zoxide" "${HOME}/.local/bin/zoxide"
+      chmod +x "${HOME}/.local/bin/zoxide"
+      info "Installed zoxide to ${HOME}/.local/bin/zoxide"
+    else
+      warn "Failed to extract zoxide archive; continuing without zoxide."
+    fi
+  else
+    warn "Failed to download zoxide from ${url}; continuing without zoxide."
+  fi
+}
+
+link_file() {
+  local src="$1"
+  local dst="$2"
+
+  if [[ ! -e "${src}" ]]; then
+    err "Source config file not found: ${src}"
+    exit 1
+  fi
+
+  if [[ -L "${dst}" && "$(readlink "${dst}")" == "${src}" ]]; then
+    info "Already linked: ${dst} -> ${src}"
+    return 0
+  fi
+
+  if [[ -e "${dst}" || -L "${dst}" ]]; then
+    local backup="${dst}.bak.${BACKUP_STAMP}"
+    mv "${dst}" "${backup}"
+    warn "Backed up existing ${dst} -> ${backup}"
+  fi
+
+  ln -s "${src}" "${dst}"
+  info "Linked: ${dst} -> ${src}"
+}
+
+link_dotfiles() {
+  info "Linking dotfiles from ${CONFIG_DIR}..."
+  mkdir -p "${HOME}/.cache"
+
+  link_file "${CONFIG_DIR}/antigen-zshrc"    "${HOME}/.zshrc"
+  link_file "${CONFIG_DIR}/vimrc"            "${HOME}/.vimrc"
+  link_file "${CONFIG_DIR}/tmux.conf"        "${HOME}/.tmux.conf"
+  link_file "${CONFIG_DIR}/gitconfig"        "${HOME}/.gitconfig"
+  link_file "${CONFIG_DIR}/gitignore_global" "${HOME}/.gitignore_global"
+}
+
+clone_or_update() {
+  local repo_url="$1"
+  local dest="$2"
+
+  if [[ -d "${dest}/.git" ]]; then
+    if [[ "${UPDATE_PLUGINS}" == "true" ]]; then
+      info "Updating ${dest}..."
+      git -C "${dest}" pull --ff-only || warn "Failed to update ${dest}, keeping existing version."
+    else
+      info "Already present: ${dest}"
+    fi
+  else
+    if [[ -e "${dest}" ]]; then
+      warn "Removing incomplete directory: ${dest}"
+      rm -rf "${dest}"
+    fi
+    mkdir -p "$(dirname "${dest}")"
+    info "Cloning ${repo_url} -> ${dest}..."
+    git clone --depth=1 "${repo_url}" "${dest}"
+  fi
+}
+
+install_zasync_if_needed() {
+  local async_file="${HOME}/.antigen/bundles/marlonrichert/zsh-autocomplete-main/Functions/Init/.autocomplete__async"
+  [[ -f "${async_file}" ]] || return 0
+
+  local zasync_commit
+  zasync_commit="$(sed -n 's/.*zasync_commit=\([0-9a-f]*\).*/\1/p' "${async_file}")"
+  [[ -n "${zasync_commit}" ]] || return 0
+
+  local zasync_dir="${HOME}/.cache/zsh/zasync"
+  if [[ -d "${zasync_dir}/.git" ]]; then
+    local head_commit
+    head_commit="$(git -C "${zasync_dir}" rev-parse HEAD 2>/dev/null || true)"
+    if [[ "${head_commit}" == "${zasync_commit}" ]]; then
+      info "zasync already at ${zasync_commit}"
+      return 0
+    fi
+  fi
+
+  info "Pre-fetching zasync (${zasync_commit})..."
+  mkdir -p "${zasync_dir}"
+  git init -q "${zasync_dir}"
+  git -C "${zasync_dir}" fetch -q --depth 1 -- https://github.com/marlonrichert/zasync.git "${zasync_commit}"
+  git -C "${zasync_dir}" checkout -q --detach "${zasync_commit}"
+}
+
+install_plugins() {
+  if [[ "${SKIP_PLUGINS}" == "true" ]]; then
+    info "Skipping plugin installation (--skip-plugins)."
+    return 0
+  fi
+
+  for cmd in git curl; do
+    if ! command -v "${cmd}" >/dev/null 2>&1; then
+      err "'${cmd}' is required to install plugins. Please install it first."
+      exit 1
+    fi
+  done
+
+  setup_git_proxy_shim
+
+  # 1. Zsh (antigen)
+  clone_or_update "https://github.com/zsh-users/antigen.git" "${HOME}/.zsh/antigen"
+  if command -v zsh >/dev/null 2>&1; then
+    info "Installing zsh plugins via antigen..."
+    _ANTIGEN_INTERACTIVE=false zsh -c 'source "${HOME}/.zshrc"'
+    if [[ "${UPDATE_PLUGINS}" == "true" ]]; then
+      info "Updating zsh plugins via antigen..."
+      _ANTIGEN_INTERACTIVE=false zsh -c 'source "${HOME}/.zshrc" && antigen update'
+    fi
+    install_zasync_if_needed
+  else
+    warn "zsh not found; skipped antigen bundle pre-installation."
+  fi
+
+  # 2. Vim (vim-plug)
+  local plug_vim="${HOME}/.vim/autoload/plug.vim"
+  if [[ ! -f "${plug_vim}" || "${UPDATE_PLUGINS}" == "true" ]]; then
+    info "Downloading vim-plug..."
+    mkdir -p "$(dirname "${plug_vim}")"
+    curl_download "$(gh_url "https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim")" "${plug_vim}"
+  else
+    info "Already present: ${plug_vim}"
+  fi
+
+  if command -v vim >/dev/null 2>&1; then
+    local vim_plug_cmd='PlugInstall --sync'
+    if [[ "${UPDATE_PLUGINS}" == "true" ]]; then
+      vim_plug_cmd='PlugUpdate --sync'
+    fi
+    info "Installing/updating vim plugins via vim-plug (${vim_plug_cmd})..."
+    if vim --help 2>&1 | grep -q -- '--not-a-term'; then
+      vim --not-a-term -u "${HOME}/.vimrc" +"${vim_plug_cmd}" +qa </dev/null
+    else
+      vim -es -u "${HOME}/.vimrc" +"${vim_plug_cmd}" +qa </dev/null || true
+    fi
+  else
+    warn "vim not found; skipped vim plugin installation."
+  fi
+
+  # 3. Tmux (tpm)
+  clone_or_update "https://github.com/tmux-plugins/tpm.git" "${HOME}/.tmux/plugins/tpm"
+  if [[ -x "${HOME}/.tmux/plugins/tpm/bin/install_plugins" ]]; then
+    info "Installing tmux plugins via tpm..."
+    TMUX_PLUGIN_MANAGER_PATH="${HOME}/.tmux/plugins/" "${HOME}/.tmux/plugins/tpm/bin/install_plugins"
+  fi
+  if [[ "${UPDATE_PLUGINS}" == "true" && -x "${HOME}/.tmux/plugins/tpm/bin/update_plugins" ]]; then
+    info "Updating tmux plugins via tpm..."
+    TMUX_PLUGIN_MANAGER_PATH="${HOME}/.tmux/plugins/" "${HOME}/.tmux/plugins/tpm/bin/update_plugins" all
+  fi
+}
+
+get_login_shell() {
+  local user="${USER:-$(id -un)}"
+  if [[ "$(uname -s)" == "Darwin" ]] && command -v dscl >/dev/null 2>&1; then
+    dscl . -read "/Users/${user}" UserShell 2>/dev/null | awk '{print $2}'
+  elif command -v getent >/dev/null 2>&1; then
+    getent passwd "${user}" 2>/dev/null | cut -d: -f7
+  else
+    printf '%s\n' "${SHELL:-}"
+  fi
+}
+
+maybe_set_default_shell() {
+  if [[ "${SKIP_CHSH}" == "true" ]]; then
+    return 0
+  fi
+
+  if ! command -v zsh >/dev/null 2>&1; then
+    return 0
+  fi
+
+  local zsh_path current_shell
+  zsh_path="$(command -v zsh)"
+  current_shell="$(get_login_shell)"
+
+  if [[ "${current_shell}" == "${zsh_path}" ]]; then
+    info "Default login shell is already zsh (${zsh_path})."
+    return 0
+  fi
+
+  if [[ -t 0 ]] && command -v chsh >/dev/null 2>&1; then
+    info "Setting default login shell to ${zsh_path}..."
+    if ! chsh -s "${zsh_path}"; then
+      warn "chsh failed. You can switch manually later with: chsh -s ${zsh_path}"
+    fi
+  else
+    info "To set zsh as your default shell, run: chsh -s ${zsh_path}"
+  fi
+}
+
+main() {
+  parse_args "$@"
+  install_packages
+  link_dotfiles
+  install_plugins
+  maybe_set_default_shell
+
+  info "Done! Start a new zsh session with: exec zsh"
+}
+
+main "$@"
