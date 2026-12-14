@@ -13,14 +13,15 @@
   ```
 * `install.sh` 会幂等完成以下步骤：
   1. 自动检测系统包管理器（`brew` / `apt` / `dnf` / `yum` / `apk` / `pacman`）补齐缺失的基础工具（`git`、`curl`、`zsh`、`vim`、`tmux`）与 `zoxide`（系统源无 `zoxide` 时自动下载静态二进制到 `~/.local/bin/zoxide`）。
-  2. 将 `config/` 下的配置文件软链到 `~/`（已有原文件会自动备份为 `*.bak.<时间戳>`）。
+  2. 将 `config/` 下的配置文件软链到 `~/`（已有原文件会自动备份为 `*.bak.<时间戳>`），并将 `config/ssh_config` 以 `chmod 600` 拷贝到 `~/.ssh/config.d/env_config.conf`，在 `~/.ssh/config` 末尾追加 `Include ~/.ssh/config.d/*.conf`（不覆盖本机已有 SSH 配置，本机写在上面的条目优先级更高，可按机器覆写如 Tailscale IP）。
   3. 预装 `antigen`（含 `zasync`）、`vim-plug`、`tpm` 及全部插件。
   4. 交互式终端下自动切换默认 Shell 为 `zsh`（或输出 `chsh` 命令）。
 
 ### 常用参数与日常维护
-* 平时更新配置只需拉取仓库（软链立即生效）：
+* 平时更新配置只需拉取仓库（软链立即生效；若改动了 `config/ssh_config`，再跑一次轻量同步即可）：
   ```bash
   git -C ~/work/env_config pull
+  ~/work/env_config/install.sh --skip-pkgs --skip-plugins --no-chsh
   ```
 * 仅同步配置与插件（跳过系统包安装，适合无 `root` 权限的机器）：
   ```bash

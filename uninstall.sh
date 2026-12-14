@@ -83,6 +83,47 @@ unlink_file "${CONFIG_DIR}/tmux.conf"        "${HOME}/.tmux.conf"
 unlink_file "${CONFIG_DIR}/gitconfig"        "${HOME}/.gitconfig"
 unlink_file "${CONFIG_DIR}/gitignore_global" "${HOME}/.gitignore_global"
 
+uninstall_ssh_config() {
+  local ssh_dir="${HOME}/.ssh"
+  local ssh_conf_d="${ssh_dir}/config.d"
+  local managed_conf="${ssh_conf_d}/env_config.conf"
+  local ssh_config="${ssh_dir}/config"
+
+  if [[ -e "${managed_conf}" || -L "${managed_conf}" ]]; then
+    rm -f "${managed_conf}"
+    info "Removed SSH config: ${managed_conf}"
+  fi
+
+  if [[ -d "${ssh_conf_d}" ]]; then
+    rmdir "${ssh_conf_d}" 2>/dev/null || true
+  fi
+
+  if [[ -f "${ssh_config}" ]] && grep -qF "# >>> env_config ssh include >>>" "${ssh_config}"; then
+    local tmp_file
+    tmp_file="$(mktemp)"
+    awk '
+      /^# >>> env_config ssh include >>>$/ { skip=1; next }
+      /^# <<< env_config ssh include <<<$/ { skip=0; next }
+      !skip { lines[++n] = $0 }
+      END {
+        while (n > 0 && lines[n] == "") n--
+        for (i = 1; i <= n; i++) print lines[i]
+      }
+    ' "${ssh_config}" > "${tmp_file}"
+
+    if [[ -s "${tmp_file}" ]]; then
+      chmod 600 "${tmp_file}"
+      mv "${tmp_file}" "${ssh_config}"
+      info "Removed env_config Include block from ${ssh_config}"
+    else
+      rm -f "${tmp_file}" "${ssh_config}"
+      info "Removed empty ${ssh_config}"
+    fi
+  fi
+}
+
+uninstall_ssh_config
+
 if [[ "${PURGE}" == "true" ]]; then
   info "Purging installed plugin managers, plugins, and local zoxide binary..."
   rm -rf \

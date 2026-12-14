@@ -356,6 +356,52 @@ link_dotfiles() {
   link_file "${CONFIG_DIR}/gitignore_global" "${HOME}/.gitignore_global"
 }
 
+install_ssh_config() {
+  local src="${CONFIG_DIR}/ssh_config"
+  [[ -f "${src}" ]] || return 0
+
+  local ssh_dir="${HOME}/.ssh"
+  local ssh_conf_d="${ssh_dir}/config.d"
+  local dst="${ssh_conf_d}/env_config.conf"
+  local ssh_config="${ssh_dir}/config"
+
+  mkdir -p "${ssh_conf_d}"
+  chmod 700 "${ssh_dir}" "${ssh_conf_d}"
+
+  if [[ -f "${dst}" ]] && cmp -s "${src}" "${dst}"; then
+    chmod 600 "${dst}"
+    info "SSH config already up to date: ${dst}"
+  else
+    cp "${src}" "${dst}"
+    chmod 600 "${dst}"
+    info "Installed SSH config: ${dst} (chmod 600)"
+  fi
+
+  if [[ ! -e "${ssh_config}" ]]; then
+    : > "${ssh_config}"
+    chmod 600 "${ssh_config}"
+  else
+    chmod 600 "${ssh_config}"
+  fi
+
+  if grep -qF "# >>> env_config ssh include >>>" "${ssh_config}" \
+    || grep -qE '^[[:space:]]*Include[[:space:]]+(~\/\.ssh\/)?config\.d\/\*\.conf([[:space:]]|$)' "${ssh_config}"; then
+    info "SSH config already includes config.d/*.conf: ${ssh_config}"
+  else
+    if [[ -s "${ssh_config}" ]]; then
+      printf '\n' >> "${ssh_config}"
+    fi
+    cat >> "${ssh_config}" <<'EOF'
+# >>> env_config ssh include >>>
+Match all
+Include ~/.ssh/config.d/*.conf
+# <<< env_config ssh include <<<
+EOF
+    chmod 600 "${ssh_config}"
+    info "Added Include ~/.ssh/config.d/*.conf to ${ssh_config}"
+  fi
+}
+
 clone_or_update() {
   local repo_url="$1"
   local dest="$2"
@@ -518,6 +564,7 @@ main() {
   parse_args "$@"
   install_packages
   link_dotfiles
+  install_ssh_config
   install_plugins
   maybe_set_default_shell
 

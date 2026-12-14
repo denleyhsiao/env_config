@@ -1,0 +1,18 @@
+Host github.com
+  User git
+  Hostname ssh.github.com
+  Port 443
+  IdentityFile ~/.ssh/id_rsa
+
+# Gitea 走 22 端口（使用 originalhost，确保本机覆写 HostName 后仍走 22 端口）
+Match originalhost private-host user git
+  HostName 192.0.2.1
+  Port 22
+  IdentityFile ~/.ssh/id_rsa
+
+Host private-host
+  HostName 192.0.2.1
+  Port 2222
+  User your-user
+  IdentityFile ~/.ssh/id_rsa
+  IdentitiesOnly yes
