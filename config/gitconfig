@@ -1,15 +1,18 @@
 [user]
 	name = Your Name
 	email = you@example.com
-[credential]
-	helper = store
 [core]
 	editor = vim
 	excludesFile = ~/.gitignore_global
+	autocrlf = input
+	safecrlf = warn
 [http]
-	sslVerify = false
 	postBuffer = 524288000
 [https]
 	postBuffer = 524288000
 [init]
 	defaultBranch = master
+[include]
+	path = ~/.gitconfig.os
+	path = ~/.gitconfig.profile
+	path = ~/.gitconfig.local

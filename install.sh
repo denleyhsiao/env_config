@@ -5,11 +5,16 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${REPO_DIR}/config"
 
 GITHUB_PROXY="${GITHUB_PROXY:-}"
+ENV_PROFILE="${ENV_PROFILE:-}"
 ZOXIDE_VERSION="${ZOXIDE_VERSION:-0.9.9}"
 SKIP_PKGS=false
 SKIP_PLUGINS=false
 SKIP_CHSH=false
 UPDATE_PLUGINS=false
+
+OS_KEY=""
+PROFILE=""
+PROFILE_STATE_FILE="${HOME}/.config/env_config/profile"
 
 TMP_DIR=""
 BACKUP_STAMP="$(date +%Y%m%d_%H%M%S)"
@@ -44,6 +49,8 @@ Usage: ./install.sh [options]
 One-command native environment restore for macOS and Linux.
 
 Options:
+  --profile <dev|prod>  Environment profile: dev or prod (also env ENV_PROFILE)
+                        Defaults to saved profile, or 'dev' on macOS / 'prod' on Linux
   --github-proxy <url>  GitHub proxy prefix for domestic networks
                         (e.g. https://ghfast.top or env GITHUB_PROXY=...)
   --skip-pkgs           Skip installing system packages and zoxide
@@ -54,14 +61,24 @@ Options:
 
 Examples:
   ./install.sh
+  ./install.sh --profile dev
+  ./install.sh --profile prod --github-proxy https://ghfast.top
   GITHUB_PROXY=https://ghfast.top ./install.sh
-  ./install.sh --github-proxy https://ghfast.top --skip-pkgs
 EOF
 }
 
 parse_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --profile)
+        [[ $# -ge 2 ]] || { err "--profile requires an argument (dev or prod)"; exit 1; }
+        ENV_PROFILE="$2"
+        shift 2
+        ;;
+      --profile=*)
+        ENV_PROFILE="${1#*=}"
+        shift
+        ;;
       --github-proxy)
         [[ $# -ge 2 ]] || { err "--github-proxy requires a URL argument"; exit 1; }
         GITHUB_PROXY="$2"
@@ -102,6 +119,46 @@ parse_args() {
   if [[ -n "${GITHUB_PROXY}" ]]; then
     GITHUB_PROXY="${GITHUB_PROXY%/}/"
   fi
+}
+
+normalize_profile() {
+  case "$1" in
+    dev|development) printf 'dev\n' ;;
+    prod|production) printf 'prod\n' ;;
+    *)
+      err "Invalid profile: '$1'. Expected 'dev' or 'prod'."
+      exit 1
+      ;;
+  esac
+}
+
+detect_os_and_profile() {
+  case "$(uname -s)" in
+    Darwin)               OS_KEY="darwin" ;;
+    Linux)                OS_KEY="linux" ;;
+    MINGW*|MSYS*|CYGWIN*) OS_KEY="windows" ;;
+    *)                    OS_KEY="" ;;
+  esac
+
+  if [[ -n "${ENV_PROFILE}" ]]; then
+    PROFILE="$(normalize_profile "${ENV_PROFILE}")"
+  elif [[ -f "${PROFILE_STATE_FILE}" ]]; then
+    local saved_profile
+    saved_profile="$(tr -d '[:space:]' < "${PROFILE_STATE_FILE}")"
+    if [[ -n "${saved_profile}" ]]; then
+      PROFILE="$(normalize_profile "${saved_profile}")"
+    fi
+  fi
+
+  if [[ -z "${PROFILE}" ]]; then
+    if [[ "${OS_KEY}" == "darwin" ]]; then
+      PROFILE="dev"
+    else
+      PROFILE="prod"
+    fi
+  fi
+
+  info "Target platform: ${OS_KEY:-unknown}, profile: ${PROFILE}"
 }
 
 gh_url() {
@@ -330,9 +387,17 @@ link_file() {
     exit 1
   fi
 
-  if [[ -L "${dst}" && "$(readlink "${dst}")" == "${src}" ]]; then
-    info "Already linked: ${dst} -> ${src}"
-    return 0
+  if [[ -L "${dst}" ]]; then
+    local current_target
+    current_target="$(readlink "${dst}")"
+    if [[ "${current_target}" == "${src}" ]]; then
+      info "Already linked: ${dst} -> ${src}"
+      return 0
+    elif [[ "${current_target}" == "${CONFIG_DIR}/"* ]]; then
+      ln -sfn "${src}" "${dst}"
+      info "Switched link: ${dst} -> ${src}"
+      return 0
+    fi
   fi
 
   if [[ -e "${dst}" || -L "${dst}" ]]; then
@@ -354,6 +419,16 @@ link_dotfiles() {
   link_file "${CONFIG_DIR}/tmux.conf"        "${HOME}/.tmux.conf"
   link_file "${CONFIG_DIR}/gitconfig"        "${HOME}/.gitconfig"
   link_file "${CONFIG_DIR}/gitignore_global" "${HOME}/.gitignore_global"
+
+  mkdir -p "$(dirname "${PROFILE_STATE_FILE}")"
+  printf '%s\n' "${PROFILE}" > "${PROFILE_STATE_FILE}"
+
+  if [[ -n "${OS_KEY}" && -f "${CONFIG_DIR}/os/${OS_KEY}/gitconfig" ]]; then
+    link_file "${CONFIG_DIR}/os/${OS_KEY}/gitconfig" "${HOME}/.gitconfig.os"
+  fi
+
+  link_file "${CONFIG_DIR}/profiles/${PROFILE}/gitconfig" "${HOME}/.gitconfig.profile"
+  link_file "${CONFIG_DIR}/profiles/${PROFILE}/zshrc"     "${HOME}/.zshrc.profile"
 }
 
 install_ssh_config() {
@@ -562,6 +637,7 @@ maybe_set_default_shell() {
 
 main() {
   parse_args "$@"
+  detect_os_and_profile
   install_packages
   link_dotfiles
   install_ssh_config

@@ -1,0 +1,8 @@
+export ENV_PROFILE="prod"
+
+# 生产环境终端显眼标红提示，防止误操作（重复 source 幂等）
+if [[ -n "${PROMPT:-}" && "${PROMPT}" != *"[PROD]"* ]]; then
+  PROMPT="%B%K{red}%F{white}[PROD]%f%k%b ${PROMPT}"
+elif [[ -z "${PROMPT:-}" ]]; then
+  PROMPT="%B%K{red}%F{white}[PROD]%f%k%b %n@%m %~ %# "
+fi

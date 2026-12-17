@@ -36,3 +36,6 @@ fi
 
 alias ev='vim ~/.zshrc'
 alias sv='source ~/.zshrc'
+
+[[ -f ~/.zshrc.profile ]] && source ~/.zshrc.profile
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

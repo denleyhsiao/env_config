@@ -51,37 +51,52 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-unlink_file() {
-  local src="$1"
-  local dst="$2"
+unlink_managed_file() {
+  local dst="$1"
 
-  if [[ -L "${dst}" && "$(readlink "${dst}")" == "${src}" ]]; then
-    rm "${dst}"
-    info "Removed symlink: ${dst}"
+  if [[ -L "${dst}" ]]; then
+    local target
+    target="$(readlink "${dst}")"
+    if [[ "${target}" == "${CONFIG_DIR}/"* ]]; then
+      rm "${dst}"
+      info "Removed symlink: ${dst}"
 
-    local latest_backup=""
-    local candidate
-    for candidate in "${dst}".bak.*; do
-      [[ -e "${candidate}" || -L "${candidate}" ]] || continue
-      latest_backup="${candidate}"
-    done
+      local latest_backup=""
+      local candidate
+      for candidate in "${dst}".bak.*; do
+        [[ -e "${candidate}" || -L "${candidate}" ]] || continue
+        latest_backup="${candidate}"
+      done
 
-    if [[ -n "${latest_backup}" ]]; then
-      mv "${latest_backup}" "${dst}"
-      info "Restored backup: ${latest_backup} -> ${dst}"
+      if [[ -n "${latest_backup}" ]]; then
+        mv "${latest_backup}" "${dst}"
+        info "Restored backup: ${latest_backup} -> ${dst}"
+      fi
+      return 0
     fi
-  elif [[ -e "${dst}" || -L "${dst}" ]]; then
+  fi
+
+  if [[ -e "${dst}" || -L "${dst}" ]]; then
     warn "Skipping ${dst} (not managed by ${REPO_DIR})"
   else
     info "Not present: ${dst}"
   fi
 }
 
-unlink_file "${CONFIG_DIR}/antigen-zshrc"    "${HOME}/.zshrc"
-unlink_file "${CONFIG_DIR}/vimrc"            "${HOME}/.vimrc"
-unlink_file "${CONFIG_DIR}/tmux.conf"        "${HOME}/.tmux.conf"
-unlink_file "${CONFIG_DIR}/gitconfig"        "${HOME}/.gitconfig"
-unlink_file "${CONFIG_DIR}/gitignore_global" "${HOME}/.gitignore_global"
+unlink_managed_file "${HOME}/.zshrc"
+unlink_managed_file "${HOME}/.zshrc.profile"
+unlink_managed_file "${HOME}/.vimrc"
+unlink_managed_file "${HOME}/.tmux.conf"
+unlink_managed_file "${HOME}/.gitconfig"
+unlink_managed_file "${HOME}/.gitconfig.os"
+unlink_managed_file "${HOME}/.gitconfig.profile"
+unlink_managed_file "${HOME}/.gitignore_global"
+
+if [[ -f "${HOME}/.config/env_config/profile" ]]; then
+  rm -f "${HOME}/.config/env_config/profile"
+  rmdir "${HOME}/.config/env_config" 2>/dev/null || true
+  info "Removed saved profile state."
+fi
 
 uninstall_ssh_config() {
   local ssh_dir="${HOME}/.ssh"
