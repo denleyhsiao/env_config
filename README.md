@@ -9,7 +9,7 @@
   ```
 * 国内 / 阿里云服务器（通过 `GITHUB_PROXY` 指定 GitHub 代理前缀，仅安装第三方插件时走代理，不会污染 `~/.gitconfig`）：
   ```bash
-  git clone https://github.com/denleyhsiao/env_config.git ~/work/env_config && GITHUB_PROXY=https://ghfast.top ~/work/env_config/install.sh
+  git clone https://ghfast.top/https://github.com/denleyhsiao/env_config.git ~/work/env_config && GITHUB_PROXY=https://ghfast.top ~/work/env_config/install.sh
   ```
 * `install.sh` 会幂等完成以下步骤：
   1. 自动检测系统平台（`darwin` / `linux` / `windows`）与环境 Profile（`dev` / `prod`；未传 `--profile` 时 macOS 默认 `dev`、Linux 默认 `prod`，并记录到 `~/.config/env_config/profile` 供后续更新沿用）。
@@ -25,7 +25,14 @@
 * **环境层**（`config/profiles/<dev|prod>/`，通过 `--profile dev|prod` 或 `ENV_PROFILE` 指定）：
   * `dev`：适合本机与开发服务器。
   * `prod`：彻底禁用 `credential.helper`（仅使用 SSH Key）、强制 `http.sslVerify = true`、保留 `config/ssh_config`，并在终端提示符前添加红底 `[PROD]` 标识防误操作。
-* **本机覆写**（不进仓库）：可按需在单台机器创建 `~/.gitconfig.local`、`~/.zshrc.local`，优先级最高。
+* **本机覆写与私人配置**（不进仓库，优先级最高）：
+  * **Git 个人身份**（`~/.gitconfig.local`）：本仓库不包含个人姓名与邮箱，请参考 `config/gitconfig.local.example` 配置：
+    ```bash
+    git config --file ~/.gitconfig.local user.name "Your Name"
+    git config --file ~/.gitconfig.local user.email "you@example.com"
+    ```
+  * **私有/内网 SSH 主机**：写在 `~/.ssh/config`（`env_config` Include 块之前）或 `~/.ssh/config.d/local.conf`（`chmod 600`），参考 `config/ssh_config.local.example`。
+  * **Shell / Vim 本机覆写**：可按需创建 `~/.zshrc.local`、`~/.vimrc.local`（新建 `.sh` 文件头的 `@author` 默认自动读取 `git config user.email`，也可在 `~/.vimrc.local` 中设置 `let g:file_author = '...'` 覆盖）。
 
 ### 常用参数与日常维护
 * 显式指定或切换环境 Profile（如将 Linux 开发机设为 `dev`）：

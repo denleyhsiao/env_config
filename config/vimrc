@@ -33,15 +33,37 @@ set showmatch
 syntax on
 filetype plugin indent on
 
-func SetFileTitle_shell()
+func! s:GetAuthor()
+  if exists('g:file_author') && !empty(g:file_author)
+    return g:file_author
+  endif
+  if executable('git')
+    let l:email = substitute(system('git config --get user.email'), '[\r\n]\+$', '', '')
+    if v:shell_error == 0 && !empty(l:email)
+      return l:email
+    endif
+    let l:name = substitute(system('git config --get user.name'), '[\r\n]\+$', '', '')
+    if v:shell_error == 0 && !empty(l:name)
+      return l:name
+    endif
+  endif
+  return $USER
+endfunc
+
+func! SetFileTitle_shell()
+  let l:author = s:GetAuthor()
   let infor = "#!/usr/bin/env bash\n"
     \."# \n"
-    \."# @author: you@example.com \n"
+    \."# @author: ".l:author." \n"
     \."# @date: ".strftime("%Y-%m-%d %H:%M")." \n"
     \."# @description: \n"
     \."\n"
     \."\n"
     \."WORK_PATH=$(cd $(dirname $0); pwd)"
-    silent  put! =infor
+  silent put! =infor
 endfunc
 autocmd bufnewfile *.sh call SetFileTitle_shell()
+
+if filereadable(expand('~/.vimrc.local'))
+  source ~/.vimrc.local
+endif

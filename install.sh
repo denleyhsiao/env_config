@@ -635,6 +635,20 @@ maybe_set_default_shell() {
   fi
 }
 
+check_local_git_identity() {
+  command -v git >/dev/null 2>&1 || return 0
+  local git_name git_email
+  git_name="$(git config --global --includes --get user.name 2>/dev/null || true)"
+  git_email="$(git config --global --includes --get user.email 2>/dev/null || true)"
+  if [[ -z "${git_name}" || -z "${git_email}" ]]; then
+    warn "Git user.name or user.email is not configured."
+    info "Configure your personal identity in ~/.gitconfig.local (not tracked by git):"
+    info "  cp \"${CONFIG_DIR}/gitconfig.local.example\" \"\${HOME}/.gitconfig.local\""
+    info "  git config --file \"\${HOME}/.gitconfig.local\" user.name \"Your Name\""
+    info "  git config --file \"\${HOME}/.gitconfig.local\" user.email \"you@example.com\""
+  fi
+}
+
 main() {
   parse_args "$@"
   detect_os_and_profile
@@ -643,6 +657,7 @@ main() {
   install_ssh_config
   install_plugins
   maybe_set_default_shell
+  check_local_git_identity
 
   info "Done! Start a new zsh session with: exec zsh"
 }

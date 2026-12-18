@@ -1,0 +1,15 @@
+# 将私有/内网主机配置放到本机 ~/.ssh/config（env_config Include 块之前）
+# 或复制为 ~/.ssh/config.d/local.conf 并设置 chmod 600（不纳入仓库管理）
+
+# 示例：同一主机 Git 服务走 22 端口，SSH 登录走自定义端口
+# Match originalhost my-server user git
+#   HostName 192.168.1.100
+#   Port 22
+#   IdentityFile ~/.ssh/id_rsa
+#
+# Host my-server
+#   HostName 192.168.1.100
+#   Port 2222
+#   User your-user
+#   IdentityFile ~/.ssh/id_rsa
+#   IdentitiesOnly yes

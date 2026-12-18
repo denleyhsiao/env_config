@@ -1,6 +1,5 @@
-[user]
-	name = Your Name
-	email = you@example.com
+# 个人身份信息（[user] name / email）请在未纳管的 ~/.gitconfig.local 中配置
+# 可参考 config/gitconfig.local.example
 [core]
 	editor = vim
 	excludesFile = ~/.gitignore_global
