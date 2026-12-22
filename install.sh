@@ -302,6 +302,18 @@ install_packages() {
   install_zoxide
 }
 
+brew_has_bottle() {
+  local formula="$1"
+  local brew_info
+  brew_info="$(HOMEBREW_NO_AUTO_UPDATE=1 brew info "${formula}" 2>/dev/null || true)"
+  [[ -n "${brew_info}" ]] || return 1
+  printf '%s\n' "${brew_info}" | head -n 1 | grep -q '(bottled)' || return 1
+  if printf '%s\n' "${brew_info}" | grep -q '^Installs from source: yes$'; then
+    return 1
+  fi
+  return 0
+}
+
 install_zoxide() {
   export PATH="${HOME}/.local/bin:${PATH}"
   if command -v zoxide >/dev/null 2>&1; then
@@ -314,9 +326,13 @@ install_zoxide() {
   arch="$(uname -m)"
 
   if [[ "${os}" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
-    info "Installing zoxide via Homebrew..."
-    if brew install zoxide; then
-      return 0
+    if brew_has_bottle zoxide; then
+      info "Installing zoxide via Homebrew..."
+      if brew install --force-bottle zoxide; then
+        return 0
+      fi
+    else
+      info "No Homebrew bottle available for zoxide on this macOS; using pre-built binary instead."
     fi
   elif [[ "${os}" == "Linux" ]]; then
     if command -v apt-get >/dev/null 2>&1 && apt-cache show zoxide >/dev/null 2>&1; then
